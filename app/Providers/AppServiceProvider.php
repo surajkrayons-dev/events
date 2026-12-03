@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Company;
 use App\Models\User;
@@ -27,7 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('manage-companies', fn (User $user) => $user->role === Role::SuperAdmin);
         Gate::define('manage-staff', fn (User $user) => $user->role === Role::SubAdmin);
-        Gate::define('company-feature', fn (User $user, Permission $permission) => $user->hasPermission($permission));
+        Gate::define('view-event-workspace', fn (User $user) => ! $user->isEntryOnly());
 
         RateLimiter::for('sign-in', function (Request $request) {
             $company = $request->route('company');
@@ -41,5 +40,4 @@ class AppServiceProvider extends ServiceProvider
             ];
         });
     }
-
 }

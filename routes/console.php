@@ -16,7 +16,7 @@ Artisan::command('inspire', function () {
 Artisan::command('accounts:create-super-admin', function (): int {
     $name = $this->ask('Name');
     $username = AccountInput::username((string) $this->ask('Username'));
-    $password = $this->secret('Password (at least 12 characters)', false);
+    $password = $this->secret('Password ('.AccountInput::PASSWORD_MIN.' to '.AccountInput::PASSWORD_MAX.' characters)', false);
     $confirmation = $this->secret('Confirm password', false);
 
     $result = Cache::lock('events:create-super-admin', 30)->get(function () use ($name, $username, $password, $confirmation): int {

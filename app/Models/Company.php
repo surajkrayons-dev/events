@@ -21,6 +21,11 @@ class Company extends Model
         return $this->hasMany(User::class);
     }
 
+    public function events(): HasMany
+    {
+        return $this->hasMany(Event::class);
+    }
+
     public function admin(): HasOne
     {
         return $this->hasOne(User::class)->where('role', Role::SubAdmin->value);

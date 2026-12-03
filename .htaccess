@@ -3,7 +3,8 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^assets/events\.css$ public/assets/events.css [END]
+    RewriteRule ^favicon\.ico$ public/favicon.ico [END]
+    RewriteRule ^assets/(events\.css|events\.js|embed\.js|scanner\.js|jsQR\.js|conference-hall\.webp)$ public/assets/$1 [END]
     RewriteRule ^ index.php [END]
 </IfModule>
 

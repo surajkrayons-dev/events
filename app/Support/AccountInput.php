@@ -2,11 +2,14 @@
 
 namespace App\Support;
 
-use Closure;
 use Illuminate\Validation\Rule;
 
 class AccountInput
 {
+    public const PASSWORD_MIN = 6;
+
+    public const PASSWORD_MAX = 12;
+
     public static function username(string $username): string
     {
         return strtolower(trim($username));
@@ -23,14 +26,7 @@ class AccountInput
         return [
             'name' => ['required', 'string', 'max:120'],
             'username' => $username,
-            'password' => [
-                'required', 'string', 'min:12',
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    if (is_string($value) && strlen($value) > 72) {
-                        $fail('The password must fit within 72 bytes.');
-                    }
-                },
-            ],
+            'password' => ['required', 'string', 'between:'.self::PASSWORD_MIN.','.self::PASSWORD_MAX],
         ];
     }
 }

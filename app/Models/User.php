@@ -2,11 +2,11 @@
 
 namespace App\Models;
 
-use App\Enums\Permission;
 use App\Enums\Role;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -48,6 +48,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'company_id' => 'integer',
+            'entry_only' => 'boolean',
             'role' => Role::class,
             'permissions' => 'array',
         ];
@@ -70,6 +72,47 @@ class User extends Authenticatable
             ->where('role', Role::Staff->value);
     }
 
+    public function events(): BelongsToMany
+    {
+        return $this->belongsToMany(Event::class, 'event_access');
+    }
+
+    public function accessibleEvents()
+    {
+        if ($this->role === Role::SuperAdmin) {
+            return Event::query();
+        }
+
+        $query = $this->events()->where('events.company_id', $this->company_id);
+        if ($this->role === Role::Staff) {
+            // A staff assignment is valid only while their manager can access that event.
+            $managerId = $this->manager_id;
+            $query->whereExists(function ($subquery) use ($managerId) {
+                $subquery->selectRaw('1')->from('event_access as manager_access')
+                    ->whereColumn('manager_access.event_id', 'events.id')
+                    ->where('manager_access.user_id', $managerId);
+            });
+        }
+
+        return $query;
+    }
+
+    public function isEntryOnly(): bool
+    {
+        return $this->role === Role::Staff && $this->entry_only === true;
+    }
+
+    public function canAccessEvent(Event $event): bool
+    {
+        if ($this->role === Role::SuperAdmin) {
+            return true;
+        }
+
+        return $this->company_id === $event->company_id
+            && $this->canAccessCompany($event->company)
+            && $this->accessibleEvents()->where('events.id', $event->id)->exists();
+    }
+
     public function canAccessCompany(Company $company): bool
     {
         if ($this->company_id !== $company->getKey()) {
@@ -81,23 +124,6 @@ class User extends Authenticatable
             Role::Staff => $this->hasCompanyManager(),
             default => false,
         };
-    }
-
-    public function effectivePermissions(): array
-    {
-        return match ($this->role) {
-            Role::SuperAdmin => Permission::values(),
-            Role::SubAdmin => array_values(array_intersect(Permission::values(), $this->permissions ?? [])),
-            Role::Staff => $this->hasCompanyManager()
-                ? array_values(array_intersect($this->manager->effectivePermissions(), $this->permissions ?? []))
-                : [],
-            default => [],
-        };
-    }
-
-    public function hasPermission(Permission $permission): bool
-    {
-        return in_array($permission->value, $this->effectivePermissions(), true);
     }
 
     private function hasCompanyManager(): bool

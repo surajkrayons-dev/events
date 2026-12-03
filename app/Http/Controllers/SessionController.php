@@ -17,11 +17,11 @@ class SessionController extends Controller
         $user = $request->user();
 
         if ($company && $user?->canAccessCompany($company)) {
-            return redirect()->route('company.dashboard', $company);
+            return redirect()->route($user->isEntryOnly() ? 'company.check-in.index' : 'company.dashboard', $company);
         }
 
         if (! $company && $user?->role === Role::SuperAdmin) {
-            return redirect()->route('platform.companies.index');
+            return redirect()->route('platform.dashboard');
         }
 
         return response()->view('auth.login', compact('company'))->header('Cache-Control', 'no-store');
@@ -48,10 +48,15 @@ class SessionController extends Controller
 
         $request->session()->regenerate();
         $request->session()->forget('url.intended');
+        $checkIn = $request->session()->pull('pending_check_in');
+
+        if ($company && ($checkIn['company_id'] ?? null) === $company->id) {
+            return redirect()->route('company.check-in.index', [$company, 'code' => $checkIn['code']]);
+        }
 
         return $company
-            ? redirect()->route('company.dashboard', $company)
-            : redirect()->route('platform.companies.index');
+            ? redirect()->route($request->user()->isEntryOnly() ? 'company.check-in.index' : 'company.dashboard', $company)
+            : redirect()->route('platform.dashboard');
     }
 
     public function destroy(Request $request, ?Company $company = null)
